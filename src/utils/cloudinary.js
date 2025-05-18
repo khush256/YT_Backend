@@ -25,4 +25,15 @@ const uploadOnCloudinary = async (localFilePath) => {
     }
 };
 
-export { uploadOnCloudinary };
+const deleteFromCloudinary = async (imageUrl) => {
+    await cloudinary.uploader.destroy(imageUrl, (error, result) => {
+        if (error) {
+            throw new ApiError(
+                500,
+                "existing file could not be deleted from cloudinary"
+            );
+        }
+    });
+};
+
+export { uploadOnCloudinary, deleteFromCloudinary };

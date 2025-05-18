@@ -1,9 +1,13 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { User } from "../models/user.model.js";
-import { uploadOnCloudinary } from "../utils/cloudinary.js";
+import {
+    uploadOnCloudinary,
+    deleteFromCloudinary,
+} from "../utils/cloudinary.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import jwt from "jsonwebtoken";
+import { v2 as cloudinary } from "cloudinary";
 
 const generateAccessAndRefreshTokens = async (userId) => {
     try {
@@ -289,23 +293,31 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Avatar file is missing");
     }
 
-    const avatar = await uploadOnCloudinary(avatarLocalPath);
+    try {
+        const avatar = await uploadOnCloudinary(avatarLocalPath);
 
-    if (!avatar.url) {
-        throw new ApiError(400, "Error while uploading on avatar");
-    }
+        if (!avatar.url) {
+            throw new ApiError(400, "Error while uploading on avatar");
+        }
 
-    await User.findByIdAndUpdate(
-        req.user._id,
-        {
-            $set: {
-                avatar: avatar.url,
+        await deleteFromCloudinary(req.user?.avatar);
+
+        const user = await User.findByIdAndUpdate(
+            req.user._id,
+            {
+                $set: {
+                    avatar: avatar.url,
+                },
             },
-        },
-        { new: true }
-    ).select("--password");
+            { new: true }
+        ).select("--password");
 
-    return res.status(200).json(200, user, "Avatar image updated successfully");
+        return res
+            .status(200)
+            .json(200, user, "Avatar image updated successfully");
+    } catch (error) {
+        throw new ApiError(400, error?.message || "Failed to update avatar");
+    }
 });
 
 const updateUserCoverImage = asyncHandler(async (req, res) => {
@@ -315,23 +327,109 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Cover image file is missing");
     }
 
-    const coverImage = await uploadOnCloudinary(coverImageLocalPath);
+    try {
+        const coverImage = await uploadOnCloudinary(coverImageLocalPath);
 
-    if (!coverImage.url) {
-        throw new ApiError(400, "Error while uploading on avatar");
+        if (!coverImage.url) {
+            throw new ApiError(400, "Error while uploading on avatar");
+        }
+
+        await deleteFromCloudinary(req.user?.coverImage);
+
+        const user = await User.findByIdAndUpdate(
+            req.user._id,
+            {
+                $set: {
+                    coverImage: coverImage.url,
+                },
+            },
+            { new: true }
+        ).select("--password");
+
+        return res
+            .status(200)
+            .json(200, user, "Cover image updated successfully");
+    } catch (error) {
+        throw new ApiError(
+            400,
+            error?.message || "Failed to update cover image"
+        );
+    }
+});
+
+const getChannelProfile = asyncHandler(async (req, res) => {
+    const { username } = req.params;
+
+    if (!username?.trim()) {
+        throw new ApiError(400, "username is missing");
     }
 
-    const user = await User.findByIdAndUpdate(
-        req.user._id,
+    const channel = await User.aggregate([
         {
-            $set: {
-                coverImage: coverImage.url,
+            $match: {
+                username: username?.toLowerCase(),
             },
         },
-        { new: true }
-    ).select("--password");
+        {
+            $lookup: {
+                from: "$subscriptions",
+                localField: "_id",
+                foreignField: "channel",
+                as: "subscribers",
+            },
+        },
+        {
+            $lookup: {
+                from: "$subscriptions",
+                localField: "_id",
+                foreignField: "subriber",
+                as: "subscribedTo",
+            },
+        },
+        {
+            $addFields: {
+                subscribersCount: {
+                    $size: "$subscribers",
+                },
+                channelsSubscribedToCount: {
+                    $size: "$subscribedTo",
+                },
+                isSubscribed: {
+                    $cond: {
+                        if: { $in: [req.user?._id, "$subscribers.subscriber"] },
+                        then: true,
+                        else: false,
+                    },
+                },
+            },
+        },
+        {
+            $project: {
+                fullName: 1,
+                username: 1,
+                subscribersCount: 1,
+                channelsSubscribedToCount: 1,
+                isSubscribed: 1,
+                avatar: 1,
+                coverImage: 1,
+                email: 1,
+            },
+        },
+    ]);
 
-    return res.status(200).json(200, user, "Cover image updated successfully");
+    if (!channel?.length) {
+        throw new ApiError(404, "channel does not exists");
+    }
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                channel[0],
+                "User channel fetched successfully"
+            )
+        );
 });
 
 export {
@@ -344,4 +442,5 @@ export {
     updateAccountDetails,
     updateUserAvatar,
     updateUserCoverImage,
+    getChannelProfile,
 };
