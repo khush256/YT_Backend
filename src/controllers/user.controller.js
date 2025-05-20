@@ -166,8 +166,8 @@ const logoutUser = asyncHandler(async (req, res) => {
     await User.findByIdAndUpdate(
         req.user._id,
         {
-            $set: {
-                refreshToken: undefined,
+            $unset: {
+                refreshToken: 1, //removes the field from document
             },
         },
         {
@@ -197,7 +197,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
     try {
         const decodedToken = jwt.verify(
             incomingRefreshToken,
-            process.env.process.env.REFRESH_TOKEN_SECRET
+            process.env.REFRESH_TOKEN_SECRET
         );
 
         const user = await User.findById(decodedToken?._id);
@@ -226,7 +226,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
                 new ApiResponse(
                     200,
                     { accessToken, refreshToken: newRefreshToken },
-                    "Access token  refreshed"
+                    "Access token refreshed"
                 )
             );
     } catch (error) {
@@ -269,7 +269,7 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
         throw new ApiError(400, "All fields are required");
     }
 
-    const user = User.findByIdAndUpdate(
+    const user = await User.findByIdAndUpdate(
         req.user?._id,
         {
             $set: {
@@ -279,6 +279,10 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
         },
         { new: true }
     ).select("-password");
+
+    if (!user) {
+        throw new ApiError(404, "User not found");
+    }
 
     return res
         .status(200)
@@ -311,11 +315,13 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
                 },
             },
             { new: true }
-        ).select("--password");
+        ).select("-password");
 
         return res
             .status(200)
-            .json(200, user, "Avatar image updated successfully");
+            .json(
+                new ApiResponse(200, user, "Avatar image updated successfully")
+            );
     } catch (error) {
         throw new ApiError(400, error?.message || "Failed to update avatar");
     }
@@ -345,11 +351,13 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
                 },
             },
             { new: true }
-        ).select("--password");
+        ).select("-password");
 
         return res
             .status(200)
-            .json(200, user, "Cover image updated successfully");
+            .json(
+                new ApiResponse(200, user, "Cover image updated successfully")
+            );
     } catch (error) {
         throw new ApiError(
             400,
@@ -373,7 +381,7 @@ const getChannelProfile = asyncHandler(async (req, res) => {
         },
         {
             $lookup: {
-                from: "$subscriptions",
+                from: "subscriptions",
                 localField: "_id",
                 foreignField: "channel",
                 as: "subscribers",
@@ -381,7 +389,7 @@ const getChannelProfile = asyncHandler(async (req, res) => {
         },
         {
             $lookup: {
-                from: "$subscriptions",
+                from: "subscriptions",
                 localField: "_id",
                 foreignField: "subriber",
                 as: "subscribedTo",
@@ -437,7 +445,7 @@ const getWatchHistory = asyncHandler(async (req, res) => {
     const user = await User.aggregate([
         {
             $match: {
-                _id: new mongoose.Types.createFromTime(req.user._id),
+                _id: new mongoose.Types.ObjectId(req.user._id),
             },
         },
         {
