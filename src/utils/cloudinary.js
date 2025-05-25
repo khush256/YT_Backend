@@ -25,9 +25,9 @@ const uploadOnCloudinary = async (localFilePath) => {
     }
 };
 
-function extractPublicId(imageUrl) {
+function extractPublicId(url) {
     // Split the URL by '/' and get the last part
-    const parts = imageUrl.split("/");
+    const parts = url.split("/");
     const filename = parts[parts.length - 1]; // "v1625096284/sample.jpg" or "sample.jpg"
 
     // Remove version prefix (if exists) and file extension
@@ -36,9 +36,8 @@ function extractPublicId(imageUrl) {
     return publicId;
 }
 
-const deleteFromCloudinary = async (imageUrl) => {
-    const publicId = extractPublicId(imageUrl); // "sample"
-    console.log(publicId);
+const deleteFromCloudinary = async (url) => {
+    const publicId = extractPublicId(url); // "sample"
 
     await cloudinary.uploader.destroy(publicId, (error, result) => {
         if (error) {

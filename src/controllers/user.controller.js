@@ -103,7 +103,7 @@ const registerUser = asyncHandler(async (req, res) => {
     return res
         .status(201)
         .json(
-            new ApiResponse(200, createdUser, "User registered successfully")
+            new ApiResponse(201, createdUser, "User registered successfully")
         );
 });
 
@@ -472,13 +472,6 @@ const getWatchHistory = asyncHandler(async (req, res) => {
                             ],
                         },
                     },
-                    {
-                        $addFields: {
-                            owner: {
-                                $first: "$owner ",
-                            },
-                        },
-                    },
                 ],
             },
         },
@@ -490,7 +483,7 @@ const getWatchHistory = asyncHandler(async (req, res) => {
             new ApiResponse(
                 200,
                 user[0].watchHistory,
-                "Watch history fectched successfully"
+                "Watch history fetched successfully"
             )
         );
 });
