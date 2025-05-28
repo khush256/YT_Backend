@@ -16,7 +16,7 @@ const getVideoComments = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Invalid video id");
     }
 
-    if (videoId.owner._id.toString() !== req.user._id.toString()) {
+    if (videoId.owner.toString() !== req.user._id.toString()) {
         if (videoId.isPublished === false) {
             throw new ApiError(403, "Video is not published yet");
         }
