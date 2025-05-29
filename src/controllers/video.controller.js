@@ -147,7 +147,7 @@ const updateVideo = asyncHandler(async (req, res) => {
     const { videoId } = req.params;
     const { description, title } = req.body;
 
-    if (!isValidObjectId) {
+    if (!isValidObjectId(videoId)) {
         throw new ApiError(400, "invalid video id");
     }
 
