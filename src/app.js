@@ -24,6 +24,7 @@ import dashboardRouter from "./routes/dashboard.routes.js";
 import healthRouter from "./routes/health.routes.js";
 import likeRouter from "./routes/comment.routes.js";
 import playlistRouter from "./routes/playlist.routes.js";
+import subscriptionRouter from "./routes/subscription.routes.js";
 
 // routes declaration
 app.use("/api/v1/users", userRouter);
@@ -33,5 +34,6 @@ app.use("/api/v1/dashboard", dashboardRouter);
 app.use("/api/v1/health", healthRouter);
 app.use("/api/v1/like", likeRouter);
 app.use("/api/v1/playlist", playlistRouter);
+app.use("/api/v1/subscription", subscriptionRouter);
 
 export { app };
